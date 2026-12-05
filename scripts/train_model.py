@@ -38,7 +38,7 @@ Tiers:
 1 - No Progress (300+): ~171 players
 
 Features: Performance vs higher-ranked opponents + win consistency
-Timeline: 2021 features → 2022-2023 outcomes
+Timeline: 2011-2015 features → 2016 outcomes
 """
 
 # Imports
@@ -47,7 +47,7 @@ import numpy as np
 import sqlite3
 import matplotlib.pyplot as plt
 import seaborn as sns
-from sklearn.model_selection import train_test_split, TimeSeriesSplit, GridSearchCV
+from sklearn.model_selection import train_test_split, StratifiedKFold, GridSearchCV
 from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
@@ -94,25 +94,38 @@ conn = sqlite3.connect('scripts/tennis_breakthrough.db')
 # Get player outcomes (from previous investigation)
 player_ids_str = ','.join(map(str, df['player_id'].tolist()))
 
-# Step 1: Get baseline rankings (September 2021) for our players
-print("\n📊 Step 1: Getting September 2021 baseline rankings...")
+# Step 1: Get baseline rankings for our players (2011-2015 feature window)
+#   baseline_rank = player's FIRST ranking in the window (starting point)
+#   peak_rank     = player's BEST ranking in the window
+print("\n📊 Step 1: Getting 2011-2015 baseline and peak rankings...")
 print("-"*80)
 
 initial_query = f"""
+WITH window_rankings AS (
+    SELECT player_id, ranking_date, rank
+    FROM rankings
+    WHERE ranking_date >= 20110101 AND ranking_date < 20160101
+      AND player_id IN ({player_ids_str})
+),
+first_dates AS (
+    SELECT player_id, MIN(ranking_date) AS first_date, MIN(rank) AS peak_rank
+    FROM window_rankings
+    GROUP BY player_id
+)
 SELECT
-    player_id,
-    MIN(rank) as baseline_rank,
-    ranking_date as baseline_date
-FROM rankings
-WHERE ranking_date >= 20110101 AND ranking_date < 20160101
-  AND player_id IN ({player_ids_str})
-GROUP BY player_id
+    f.player_id,
+    w.rank AS baseline_rank,
+    f.first_date AS baseline_date,
+    f.peak_rank
+FROM first_dates f
+JOIN window_rankings w
+  ON w.player_id = f.player_id AND w.ranking_date = f.first_date
 """
 
 baseline_df = pd.read_sql_query(initial_query, conn)
 
-# Step 2: Get best ranking achieved (Jan 2022 - July 2023)
-print("\n📊 Step 2: Getting best rankings achieved Jan 2022 - Jan 2023...")
+# Step 2: Get best ranking achieved in the outcome window (2016)
+print("\n📊 Step 2: Getting best rankings achieved in 2016...")
 print("-"*80)
 
 best_rank_query = f"""
@@ -217,14 +230,14 @@ df_with_outcomes = df_with_outcomes.merge(
 ).copy()
 
 # Create derived demographic features
-df_with_outcomes['age_in_2021'] = 2021 - df_with_outcomes['Birth_Year']
+df_with_outcomes['age_in_2015'] = 2015 - df_with_outcomes['Birth_Year']
 df_with_outcomes['is_lefty'] = (df_with_outcomes['Dominant_Hand'] == 'L').astype(int)
 df_with_outcomes['height_cm'] = pd.to_numeric(df_with_outcomes['Height'], errors='coerce')
 
 top_nations = ['ESP', 'FRA', 'ITA', 'ARG', 'USA', 'GER', 'RUS', 'AUS']
 df_with_outcomes['from_top_nation'] = df_with_outcomes['Nationality'].isin(top_nations).astype(int)
 
-print("✅ Added: age_in_2021, is_lefty, height_cm, from_top_nation")
+print("✅ Added: age_in_2015, is_lefty, height_cm, from_top_nation")
 
 # ============================================================================
 # Part 2: Match Psychology Features
@@ -414,14 +427,23 @@ print("✅ Added: sustained_toughness, sustained_toughness_v2, complete_warrior,
 print("\n📊 Part 5: Creating Baseline Ranking Features...")
 print("-"*80)
 
+# Player's most recent ranking in Dec 2015 (end of the feature window)
 final_window_query = f"""
-SELECT 
-    player_id,
-    MAX(rank) as final_window_rank
-FROM rankings
-WHERE ranking_date BETWEEN 20151201 AND 20151231
-  AND player_id IN ({player_ids_str})
-GROUP BY player_id
+WITH dec_rankings AS (
+    SELECT player_id, ranking_date, rank
+    FROM rankings
+    WHERE ranking_date >= 20151201 AND ranking_date < 20160101
+      AND player_id IN ({player_ids_str})
+),
+last_dates AS (
+    SELECT player_id, MAX(ranking_date) AS last_date
+    FROM dec_rankings
+    GROUP BY player_id
+)
+SELECT d.player_id, d.rank AS final_window_rank
+FROM last_dates l
+JOIN dec_rankings d
+  ON d.player_id = l.player_id AND d.ranking_date = l.last_date
 """
 final_window_df = pd.read_sql_query(final_window_query, conn)
 
@@ -521,6 +543,8 @@ df_with_outcomes['champion_score'] = (
 )
 
 # Elite fighter: High volume + high fight score
+# NOTE: this full-dataset median is only used for the correlation analysis below.
+# For modeling, elite_fighter is recomputed in Section 4 using the TRAIN-set median.
 df_with_outcomes['elite_fighter'] = (
     (df_with_outcomes['win25_count'] >= 7) & 
     (df_with_outcomes['fight_score'] >= df_with_outcomes['fight_score'].median())
@@ -633,7 +657,7 @@ engineered_performance = ['consistency_volume', 'quality_consistency', 'win_conc
                          'breakthrough_composite', 'elite_multi_gate', 'peak_performer',
                          'level_efficiency', 'quality_density', 'dominant_consistency']
 
-demographics = ['age_in_2021', 'is_lefty', 'height_cm', 'from_top_nation']
+demographics = ['age_in_2015', 'is_lefty', 'height_cm', 'from_top_nation']
 
 psychology = ['avg_win_duration', 'avg_loss_duration', 'fight_score', 'dominance_score']
 
@@ -682,9 +706,10 @@ print("📊 SECTION 4: Preparing Data for Modeling")
 print("="*80)
 
 # Define candidate features (all numeric features except identifiers and outcomes)
-exclude_cols = ['player_id', 'baseline_rank', 'baseline_date', 'best_rank', 
-                'best_rank_date', 'tier', 'tier_numeric', 'Birth_Year', 
-                'Nationality', 'Dominant_Hand', 'Height']
+# 'breakthrough' comes from 2016 matches (the outcome window) -> must never be a feature
+exclude_cols = ['player_id', 'baseline_date', 'best_rank',
+                'best_rank_date', 'tier', 'tier_numeric', 'breakthrough',
+                'Birth_Year', 'Nationality', 'Dominant_Hand', 'Height']
 
 candidate_features = [col for col in df_with_outcomes.columns 
                      if col not in exclude_cols and 
@@ -701,8 +726,19 @@ X_cand_train, X_cand_test, y_train, y_test = train_test_split(
     X_cand, y, test_size=0.2, random_state=42, stratify=y
 )
 
+X_cand_train = X_cand_train.copy()
+X_cand_test = X_cand_test.copy()
+
 print(f"✅ Train set: {len(X_cand_train)} players")
 print(f"✅ Test set: {len(X_cand_test)} players")
+
+# Recompute elite_fighter using the TRAIN-set fight_score median only
+fight_median_train = X_cand_train['fight_score'].median()
+for X_part in (X_cand_train, X_cand_test):
+    X_part['elite_fighter'] = (
+        (X_part['win25_count'] >= 7) &
+        (X_part['fight_score'] >= fight_median_train)
+    ).astype(int)
 
 # Check for any remaining NaN values and impute
 print("\nHandling missing values...")
@@ -722,8 +758,8 @@ print("\n" + "="*80)
 print("📊 SECTION 5: Recursive Feature Elimination with CV")
 print("="*80)
 
-# Temporal cross-validation
-tscv = TimeSeriesSplit(n_splits=5)
+# Stratified cross-validation (rows are players, not time-ordered)
+cv_splitter = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
 
 # ============================================================================
 # 5A: Logistic Regression RFE-CV
@@ -745,14 +781,14 @@ lr_base = LogisticRegression(
 lr_rfecv = RFECV(
     estimator=lr_base,
     step=1,
-    cv=tscv,
+    cv=cv_splitter,
     scoring='f1_macro',
     n_jobs=-1,
     verbose=0
 )
 
 lr_rfecv.fit(X_train_scaled, y_train)
-lr_selected_features = X_cand.columns[lr_rfecv.support_].tolist()
+lr_selected_features = X_cand_train.columns[lr_rfecv.support_].tolist()
 
 print(f"✅ Logistic Regression selected {len(lr_selected_features)} features")
 print(f"   Best CV F1-macro: {lr_rfecv.cv_results_['mean_test_score'].max():.4f}")
@@ -773,14 +809,14 @@ rf_base = RandomForestClassifier(
 rf_rfecv = RFECV(
     estimator=rf_base,
     step=1,
-    cv=tscv,
+    cv=cv_splitter,
     scoring='f1_macro',
     n_jobs=-1,
     verbose=0
 )
 
 rf_rfecv.fit(X_cand_train, y_train)
-rf_selected_features = X_cand.columns[rf_rfecv.support_].tolist()
+rf_selected_features = X_cand_train.columns[rf_rfecv.support_].tolist()
 
 print(f"✅ Random Forest selected {len(rf_selected_features)} features")
 print(f"   Best CV F1-macro: {rf_rfecv.cv_results_['mean_test_score'].max():.4f}")
@@ -820,7 +856,7 @@ lr_param_grid = {
 lr_grid = GridSearchCV(
     estimator=LogisticRegression(random_state=42),
     param_grid=lr_param_grid,
-    cv=tscv,
+    cv=cv_splitter,
     scoring='f1_macro',
     n_jobs=-1,
     verbose=0
@@ -857,7 +893,7 @@ rf_param_grid = {
 rf_grid_full = GridSearchCV(
     estimator=RandomForestClassifier(random_state=42),
     param_grid=rf_param_grid,
-    cv=tscv,
+    cv=cv_splitter,
     scoring='f1_macro',
     n_jobs=-1,
     verbose=0
