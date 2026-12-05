@@ -35,7 +35,7 @@ log_step() {
   echo "--- Step $step_number finished ---"
 }
 
-STEP0
+eval "$STEP0"
 
 echo "Starting training process..."
 
