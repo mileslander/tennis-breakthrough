@@ -1,6 +1,6 @@
 .headers on
 .mode csv
-.output tennis_breakthrough_dataset.csv
+.output scripts/tennis_breakthrough_dataset.csv
 
 -- Step 1: Get eligible players (challengers/futures only, active competitors)
 WITH target_players AS (

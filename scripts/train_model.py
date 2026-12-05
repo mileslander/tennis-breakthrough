@@ -85,11 +85,11 @@ print("🔧 SECTION 1: Data Loading")
 print("="*80)
 
 # Load feature data
-df = pd.read_csv('tennis_breakthrough_dataset.csv')
+df = pd.read_csv('scripts/tennis_breakthrough_dataset.csv')
 print(f"Loaded features for {len(df)} players")
 
 # Connect to database for ranking outcomes
-conn = sqlite3.connect('tennis_breakthrough.db')
+conn = sqlite3.connect('scripts/tennis_breakthrough.db')
 
 # Get player outcomes (from previous investigation)
 player_ids_str = ','.join(map(str, df['player_id'].tolist()))

@@ -53,7 +53,7 @@ def extract_unique_tournaments(filename):
 
 def load_players(players):
     """Load players into database"""
-    conn = sqlite3.connect('tennis_breakthrough.db')
+    conn = sqlite3.connect('scripts/tennis_breakthrough.db')
     cursor = conn.cursor()
     
     for player in players:
@@ -69,7 +69,7 @@ def load_players(players):
 
 def load_tournaments(tournaments):
     """Load tournaments into database"""
-    conn = sqlite3.connect('tennis_breakthrough.db')
+    conn = sqlite3.connect('scripts/tennis_breakthrough.db')
     cursor = conn.cursor()
     
     for i, tournament in enumerate(tournaments):
@@ -96,7 +96,7 @@ def load_tournaments(tournaments):
 
 def load_matches(filename):
     """Load matches using dual-row approach"""
-    conn = sqlite3.connect('tennis_breakthrough.db')
+    conn = sqlite3.connect('scripts/tennis_breakthrough.db')
     cursor = conn.cursor()
     
     matches_loaded = 0
@@ -159,24 +159,24 @@ def run_full_etl(filename):
 
     
 if __name__ == '__main__':
-    run_full_etl('tennis_atp/atp_matches_qual_chall_2011.csv')
-    run_full_etl('tennis_atp/atp_matches_qual_chall_2012.csv')
-    run_full_etl('tennis_atp/atp_matches_qual_chall_2013.csv')
-    run_full_etl('tennis_atp/atp_matches_qual_chall_2014.csv')
-    run_full_etl('tennis_atp/atp_matches_qual_chall_2015.csv')
-    run_full_etl('tennis_atp/atp_matches_qual_chall_2016.csv')
-    run_full_etl('tennis_atp/atp_matches_qual_chall_2017.csv')
-    run_full_etl('tennis_atp/atp_matches_futures_2011.csv')
-    run_full_etl('tennis_atp/atp_matches_futures_2012.csv')
-    run_full_etl('tennis_atp/atp_matches_futures_2013.csv')
-    run_full_etl('tennis_atp/atp_matches_futures_2014.csv')
-    run_full_etl('tennis_atp/atp_matches_futures_2015.csv')
-    run_full_etl('tennis_atp/atp_matches_futures_2016.csv')
-    run_full_etl('tennis_atp/atp_matches_futures_2017.csv')
-    run_full_etl('tennis_atp/atp_matches_2011.csv') 
-    run_full_etl('tennis_atp/atp_matches_2012.csv') 
-    run_full_etl('tennis_atp/atp_matches_2013.csv') 
-    run_full_etl('tennis_atp/atp_matches_2014.csv') 
-    run_full_etl('tennis_atp/atp_matches_2015.csv') 
-    run_full_etl('tennis_atp/atp_matches_2016.csv') 
-    run_full_etl('tennis_atp/atp_matches_2017.csv') 
+    run_full_etl('scripts/tennis_atp/atp_matches_qual_chall_2011.csv')
+    run_full_etl('scripts/tennis_atp/atp_matches_qual_chall_2012.csv')
+    run_full_etl('scripts/tennis_atp/atp_matches_qual_chall_2013.csv')
+    run_full_etl('scripts/tennis_atp/atp_matches_qual_chall_2014.csv')
+    run_full_etl('scripts/tennis_atp/atp_matches_qual_chall_2015.csv')
+    run_full_etl('scripts/tennis_atp/atp_matches_qual_chall_2016.csv')
+    run_full_etl('scripts/tennis_atp/atp_matches_qual_chall_2017.csv')
+    run_full_etl('scripts/tennis_atp/atp_matches_futures_2011.csv')
+    run_full_etl('scripts/tennis_atp/atp_matches_futures_2012.csv')
+    run_full_etl('scripts/tennis_atp/atp_matches_futures_2013.csv')
+    run_full_etl('scripts/tennis_atp/atp_matches_futures_2014.csv')
+    run_full_etl('scripts/tennis_atp/atp_matches_futures_2015.csv')
+    run_full_etl('scripts/tennis_atp/atp_matches_futures_2016.csv')
+    run_full_etl('scripts/tennis_atp/atp_matches_futures_2017.csv')
+    run_full_etl('scripts/tennis_atp/atp_matches_2011.csv') 
+    run_full_etl('scripts/tennis_atp/atp_matches_2012.csv') 
+    run_full_etl('scripts/tennis_atp/atp_matches_2013.csv') 
+    run_full_etl('scripts/tennis_atp/atp_matches_2014.csv') 
+    run_full_etl('scripts/tennis_atp/atp_matches_2015.csv') 
+    run_full_etl('scripts/tennis_atp/atp_matches_2016.csv') 
+    run_full_etl('scripts/tennis_atp/atp_matches_2017.csv') 
