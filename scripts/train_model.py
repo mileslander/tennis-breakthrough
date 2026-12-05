@@ -104,7 +104,7 @@ SELECT
     MIN(rank) as baseline_rank,
     ranking_date as baseline_date
 FROM rankings
-WHERE ranking_date BETWEEN 20110101 AND 20160101
+WHERE ranking_date >= 20110101 AND ranking_date < 20160101
   AND player_id IN ({player_ids_str})
 GROUP BY player_id
 """
@@ -121,7 +121,7 @@ SELECT
     MIN(rank) as best_rank,
     ranking_date as best_rank_date
 FROM rankings
-WHERE ranking_date BETWEEN 20160101 AND 20170101
+WHERE ranking_date >= 20160101 AND ranking_date < 20170101
   AND player_id IN ({player_ids_str})
 GROUP BY player_id
 """
@@ -240,7 +240,7 @@ SELECT
     Won as result,
     duration as minutes
 FROM Matches
-WHERE Date BETWEEN 20110101 AND 20160101
+WHERE Date >= 20110101 AND Date < 20160101
   AND pid IN ({player_ids_str})
   AND Duration IS NOT NULL
   AND Duration > 0
