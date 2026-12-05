@@ -839,6 +839,9 @@ X_test_rf = X_cand_test[rf_selected_features]
 y_train_rfe = y_train
 y_test_rfe = y_test
 
+# Store test set index for later use (since X_test_lr is a NumPy array without index)
+test_set_index = X_cand_test.index
+
 # ============================================================================
 # 6A: Logistic Regression Grid Search
 # ============================================================================
@@ -924,6 +927,37 @@ print("="*80)
 y_pred_lr = lr_grid.best_estimator_.predict(X_test_lr)
 y_pred_rf = rf_grid_full.best_estimator_.predict(X_test_rf)
 
+# Record breakthrough prediction sets
+breakthrough_class = 4
+
+# Get breakthrough predictions for each model
+mask_breakthrough_lr = (y_pred_lr == breakthrough_class)
+mask_breakthrough_rf = (y_pred_rf == breakthrough_class)
+
+# Use test_set_index for LR (since X_test_lr is NumPy array) and X_test_rf.index for RF
+breakthrough_lr_idx = test_set_index[mask_breakthrough_lr].tolist()
+breakthrough_rf_idx = X_test_rf.index[mask_breakthrough_rf].tolist()
+
+# Count predictions from each model on TEST set only
+print("Logistic Regression breakthrough predictions (test):", 
+      sum(mask_breakthrough_lr))
+print("Random Forest breakthrough predictions (test):", 
+      sum(mask_breakthrough_rf))
+
+# Save breakthrough predictions
+output_path = Path('outputs/breakthrough_players.csv')
+breakthrough_data = {
+    'player_id_lr': breakthrough_lr_idx,
+    'player_id_rf': breakthrough_rf_idx
+}
+# Convert to DataFrame (will handle different lengths automatically)
+max_len = max(len(breakthrough_lr_idx), len(breakthrough_rf_idx))
+breakthrough_df = pd.DataFrame({
+    'player_id_lr': breakthrough_lr_idx + [None] * (max_len - len(breakthrough_lr_idx)),
+    'player_id_rf': breakthrough_rf_idx + [None] * (max_len - len(breakthrough_rf_idx))
+})
+breakthrough_df.to_csv(output_path, index=False) 
+
 # Calculate test scores
 lr_test_score = f1_score(y_test_rfe, y_pred_lr, average='macro')
 rf_test_score = f1_score(y_test_rfe, y_pred_rf, average='macro')
@@ -933,10 +967,12 @@ print("-"*80)
 print(f"Logistic Regression:")
 print(f"   Test F1-macro: {lr_test_score:.4f}")
 print(f"   Features used: {len(lr_selected_features)}")
+print(f"   Breakthrough predictions: {len(breakthrough_lr_idx)} players")
 
 print(f"\nRandom Forest:")
 print(f"   Test F1-macro: {rf_test_score:.4f}")
 print(f"   Features used: {len(rf_selected_features)}")
+print(f"   Breakthrough predictions: {len(breakthrough_rf_idx)} players")
 
 # ============================================================================
 # SECTION 8: Feature Importance Analysis
